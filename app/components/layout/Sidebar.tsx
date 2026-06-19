@@ -77,8 +77,8 @@ const menuItems: MenuItem[] = [
   children: [
     { path: '/prescriptions', name: 'Toutes les prescriptions', icon: FaListAlt },
     { path: '/prescriptions/medicaments', name: 'Prescriptions médicaments', icon: FaPills },
-    { path: '/prescriptions/examens', name: 'Prescriptions examens', icon: FaMicroscope },
-    { path: '/prescriptions/soins', name: 'Prescriptions soins', icon: FaBandAid },
+  /*   { path: '/prescriptions/examens', name: 'Prescriptions examens', icon: FaMicroscope },
+    { path: '/prescriptions/soins', name: 'Prescriptions soins', icon: FaBandAid }, */
   ]
 },
 
@@ -106,11 +106,11 @@ const menuItems: MenuItem[] = [
     name: 'Examens',
     icon: FaMicroscope,
     children: [
-      { path: '/examens/radiologie', name: 'Radiologie', icon: FaXRay },
-      { path: '/examens/biologie', name: 'Biologie', icon: FaVial },
-      { path: '/examens/cardiologie', name: 'Cardiologie', icon: FaHeart },
-      { path: '/examens/neurologie', name: 'Neurologie', icon: FaBrain },
-      { path: '/examens/ophtalmologie', name: 'Ophtalmologie', icon: FaEye },
+      // { path: '/examens/radiologie', name: 'Radiologie', icon: FaXRay },
+      // { path: '/examens/biologie', name: 'Biologie', icon: FaVial },
+      // { path: '/examens/cardiologie', name: 'Cardiologie', icon: FaHeart },
+      // { path: '/examens/neurologie', name: 'Neurologie', icon: FaBrain },
+      // { path: '/examens/ophtalmologie', name: 'Ophtalmologie', icon: FaEye },
       { path: '/examens/liste', name: 'Tous les examens', icon: FaNotesMedical },
     ]
   },
@@ -135,10 +135,10 @@ const menuItems: MenuItem[] = [
     name: 'Hospitalisation',
     icon: FaHospital,
     children: [
-      { path: '/hospitalisations/admissions', name: 'Admissions', icon: FaProcedures },
+      // { path: '/hospitalisations/admissions', name: 'Admissions', icon: FaProcedures },
       { path: '/hospitalisations/chambres', name: 'Chambres', icon: FaBed },
       { path: '/hospitalisations/soins', name: 'Soins infirmiers', icon: FaUserNurse },
-      { path: '/hospitalisations/constantes', name: 'Constantes', icon: FaHeartbeat },
+     /*  { path: '/hospitalisations/constantes', name: 'Constantes', icon: FaHeartbeat }, */
     ]
   },
 

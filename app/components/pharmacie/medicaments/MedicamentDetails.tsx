@@ -5,7 +5,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
-import { FaArrowLeft, FaPills, FaFlask, FaClipboardList, FaEuroSign, FaBoxes, FaEdit, FaTrash } from 'react-icons/fa';
+import { 
+  FaArrowLeft, FaPills, FaFlask, FaClipboardList, FaDollarSign, 
+  FaBoxes, FaEdit, FaTrash, FaShieldAlt, FaInfoCircle, FaThermometerHalf 
+} from 'react-icons/fa';
 import { useConfirm } from 'react-use-confirming-dialog';
 import Loading from '@/app/ui/Loading';
 import { medicamentService } from '@/app/services/medicamentService';
@@ -28,133 +31,104 @@ export default function MedicamentDetails() {
   }, [id]);
 
   const handleDelete = async () => {
-    const ok = await confirm({
-      title: 'Supprimer',
-      message: `Supprimer le médicament "${medicament?.nomCommercial}" ?`
-    });
+    const ok = await confirm({ title: 'Supprimer', message: `Supprimer "${medicament?.nomCommercial}" ?` });
     if (!ok) return;
     try {
       await medicamentService.delete(Number(id));
       toast.success('Médicament supprimé');
       router.push('/pharmacie/medicaments');
-    } catch (error) {
-      toast.error('Erreur');
-    }
+    } catch { toast.error('Erreur'); }
   };
 
   if (loading) return <Loading />;
-  if (!medicament) return <div className="p-6 text-center">Médicament non trouvé</div>;
+  if (!medicament) return <div className="p-10 text-center text-gray-500">Médicament introuvable.</div>;
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center gap-4 mb-6">
-          <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600">
-            <FaArrowLeft /> Retour
-          </button>
-          <h1 className="text-2xl font-bold">{medicament.nomCommercial}</h1>
+    <div className="max-w-5xl mx-auto p-4 md:p-8">
+      <button onClick={() => router.back()} className="mb-6 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-indigo-600 transition">
+        <FaArrowLeft /> Retour à la liste
+      </button>
+
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-br from-indigo-600 to-violet-700 p-8 text-white">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-3xl font-bold mb-2">{medicament.nomCommercial}</h1>
+              <p className="flex items-center gap-2 opacity-90 font-mono">
+                <FaPills /> CIP: {medicament.codeCip} {medicament.codeCis && `| CIS: ${medicament.codeCis}`}
+              </p>
+            </div>
+            <span className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase ${medicament.actif ? 'bg-emerald-500/20 text-emerald-100' : 'bg-red-500/20 text-red-100'}`}>
+              {medicament.actif ? 'Actif' : 'Inactif'}
+            </span>
+          </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-white text-xl font-semibold">Code CIP : {medicament.codeCip}</h2>
-                {medicament.codeCis && <p className="text-indigo-100 text-sm">CIS : {medicament.codeCis}</p>}
-              </div>
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${medicament.actif ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}`}>
-                {medicament.actif ? 'Actif' : 'Inactif'}
-              </span>
+        <div className="p-8 space-y-8">
+          {/* Grille d'infos principales */}
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <InfoGroup title="Informations Pharmaceutiques" icon={FaInfoCircle}>
+              <DetailRow label="Dénomination" value={medicament.denominationCommune} />
+              <DetailRow label="Forme" value={medicament.formePharmaceutique} />
+              <DetailRow label="Dosage" value={medicament.dosage} />
+              <DetailRow label="Voie" value={medicament.voieAdministration} />
+            </InfoGroup>
+
+            <InfoGroup title="Composition" icon={FaFlask}>
+              <p className="text-sm text-gray-600 leading-relaxed italic">{medicament.substanceActive || 'Composition non précisée'}</p>
+            </InfoGroup>
+          </section>
+
+          {/* Section Médicale */}
+          <section className="bg-gray-50 p-6 rounded-xl border border-gray-100">
+            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><FaClipboardList /> Données Médicales</h3>
+            <div className="grid md:grid-cols-2 gap-6 text-sm">
+              <p><strong>Indications:</strong><br/>{medicament.indications || 'N/A'}</p>
+              <p><strong>Précautions:</strong><br/>{medicament.precautionsEmploi || 'N/A'}</p>
             </div>
-          </div>
+          </section>
 
-          <div className="p-6 space-y-6">
-            {/* Généralités */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><strong>Nom commercial :</strong> {medicament.nomCommercial}</div>
-              <div><strong>Dénomination commune :</strong> {medicament.denominationCommune || '-'}</div>
-              <div><strong>Forme pharmaceutique :</strong> {medicament.formePharmaceutique || '-'}</div>
-              <div><strong>Dosage :</strong> {medicament.dosage || '-'}</div>
-              <div><strong>Présentation :</strong> {medicament.presentation || '-'}</div>
-              <div><strong>Voie d'administration :</strong> {medicament.voieAdministration || '-'}</div>
-              <div><strong>Catégorie :</strong> {medicament.nomCategorie || (medicament.idCategorie ? `ID: ${medicament.idCategorie}` : '-')}</div>
-              <div><strong>Laboratoire :</strong> {medicament.laboratoire || '-'}</div>
-            </div>
+          {/* Stock et Prix (Correction ici avec $) */}
+          <section className="grid md:grid-cols-3 gap-6">
+            <StatCard title="Stock" value={medicament.stockMinimum} icon={FaBoxes} sub="Minimum requis" />
+            <StatCard title="Prix Vente" value={`$${medicament.prixVente}`} icon={FaDollarSign} sub={`Taux: ${medicament.tauxRemboursement}%`} />
+            <StatCard title="Conservation" value={medicament.temperatureConservation || 'Ambiante'} icon={FaThermometerHalf} sub={`${medicament.dureeConservationMois} mois`} />
+          </section>
+        </div>
 
-            {/* Composition */}
-            {(medicament.substanceActive || medicament.excipients) && (
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2"><FaFlask /> Composition</h3>
-                {medicament.substanceActive && <div><strong>Substance active :</strong> {medicament.substanceActive}</div>}
-                {medicament.excipients && <div><strong>Excipients :</strong> {medicament.excipients}</div>}
-              </div>
-            )}
-
-            {/* Informations médicales */}
-            {(medicament.indications || medicament.contreIndications || medicament.effetsSecondaires || medicament.precautionsEmploi) && (
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2"><FaClipboardList /> Informations médicales</h3>
-                <div className="grid grid-cols-1 gap-2">
-                  {medicament.indications && <div><strong>Indications :</strong> {medicament.indications}</div>}
-                  {medicament.contreIndications && <div><strong>Contre-indications :</strong> {medicament.contreIndications}</div>}
-                  {medicament.effetsSecondaires && <div><strong>Effets secondaires :</strong> {medicament.effetsSecondaires}</div>}
-                  {medicament.precautionsEmploi && <div><strong>Précautions :</strong> {medicament.precautionsEmploi}</div>}
-                </div>
-              </div>
-            )}
-
-            {/* Conservation */}
-            {(medicament.conservationConditions || medicament.temperatureConservation || medicament.dureeConservationMois) && (
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold">Conservation</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <div><strong>Conditions :</strong> {medicament.conservationConditions || '-'}</div>
-                  <div><strong>Température :</strong> {medicament.temperatureConservation || '-'}</div>
-                  <div><strong>Durée (mois) :</strong> {medicament.dureeConservationMois || '-'}</div>
-                </div>
-              </div>
-            )}
-
-            {/* Réglementation et prix */}
-            <div className="border-t pt-4">
-              <h3 className="text-lg font-semibold flex items-center gap-2"><FaEuroSign /> Réglementation & Prix</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                <div><strong>Prescription obligatoire :</strong> {medicament.prescriptionObligatoire ? 'Oui' : 'Non'}</div>
-                <div><strong>Liste psychotrope :</strong> {medicament.listePsychotrope ? 'Oui' : 'Non'}</div>
-                <div><strong>Générique :</strong> {medicament.generique ? 'Oui' : 'Non'}</div>
-                <div><strong>Prix d'achat :</strong> {medicament.prixAchat ? `$${medicament.prixAchat}` : '-'}</div>
-                <div><strong>Prix de vente :</strong> {medicament.prixVente ? `$${medicament.prixVente}` : '-'}</div>
-                <div><strong>Taux remboursement :</strong> {medicament.tauxRemboursement ? `${medicament.tauxRemboursement}%` : '-'}</div>
-              </div>
-            </div>
-
-            {/* Stock */}
-            <div className="border-t pt-4">
-              <h3 className="text-lg font-semibold flex items-center gap-2"><FaBoxes /> Stock</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                <div><strong>Stock minimum :</strong> {medicament.stockMinimum}</div>
-                <div><strong>Stock maximum :</strong> {medicament.stockMaximum}</div>
-                <div><strong>Alerte péremption :</strong> {medicament.datePeremptionAlerte} jours</div>
-              </div>
-            </div>
-
-            {/* Date création */}
-            <div className="border-t pt-4 text-sm text-gray-500">
-              Créé le {format(new Date(medicament.dateCreation), 'dd/MM/yyyy à HH:mm')}
-            </div>
-
-            {/* Boutons actions */}
-            <div className="border-t pt-4 flex justify-end gap-3">
-              <button onClick={() => router.push(`/pharmacie/medicaments/${medicament.idMedicament}/modifier`)} className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
-                <FaEdit /> Modifier
-              </button>
-              <button onClick={handleDelete} className="px-4 py-2 bg-red-600 text-white rounded-lg flex items-center gap-2">
-                <FaTrash /> Supprimer
-              </button>
-            </div>
-          </div>
+        {/* Footer Actions */}
+        <div className="px-8 py-6 bg-gray-50 flex justify-end gap-3 border-t">
+          <button onClick={() => router.push(`/pharmacie/medicaments/${id}/modifier`)} className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-sm hover:bg-gray-50 transition">Modifier</button>
+          <button onClick={handleDelete} className="px-5 py-2.5 bg-red-600 text-white rounded-lg font-semibold text-sm hover:bg-red-700 transition">Supprimer</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function InfoGroup({ title, icon: Icon, children }: any) {
+  return (
+    <div>
+      <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><Icon className="text-indigo-500" /> {title}</h3>
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: any) {
+  return <p className="text-sm"><span className="text-gray-500">{label}:</span> <span className="font-medium text-gray-900 ml-2">{value || '-'}</span></p>;
+}
+
+function StatCard({ title, value, icon: Icon, sub }: any) {
+  return (
+    <div className="p-4 border border-gray-100 rounded-xl bg-white shadow-sm">
+      <div className="flex justify-between items-start mb-2">
+        <p className="text-xs font-bold text-gray-400 uppercase">{title}</p>
+        <Icon className="text-indigo-500" />
+      </div>
+      <p className="text-xl font-bold text-gray-800">{value}</p>
+      <p className="text-[10px] text-gray-400 uppercase">{sub}</p>
     </div>
   );
 }

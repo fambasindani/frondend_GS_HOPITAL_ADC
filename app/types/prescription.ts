@@ -1,3 +1,6 @@
+import { ConfidentialiteExamen, StatutExamen } from "./examen";
+import { StatutSoin } from "./soin";
+
 export enum TypePrescription {
   Medicament = 'Médicament',
   Examen = 'Examen',
@@ -11,6 +14,25 @@ export enum StatutPrescription {
   Terminee = 'Terminée',
   Annulee = 'Annulée',
   EnAttente = 'En attente'
+}
+
+export interface PrescriptionExamen {
+  typeExamen: string;
+  idCategorieExamen: number;
+  datePlanification?: string;
+  dateRealisation?: string;
+  laboratoire?: string;
+  technicien?: string;
+  statut?: StatutExamen;
+  confidentialite?: ConfidentialiteExamen;
+}
+
+export interface PrescriptionSoin {
+  description: string;
+  instructions?: string;
+  frequence?: string;
+  duree?: string;
+  statut?: StatutSoin;
 }
 
 export interface Prescription {

@@ -2,16 +2,25 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { FaSave, FaArrowLeft } from 'react-icons/fa';
+import { FaSave, FaArrowLeft, FaUser, FaIdCard, FaPhone, FaEnvelope, FaMapMarkerAlt, FaCalendarAlt, FaBriefcase, FaDollarSign, FaCamera } from 'react-icons/fa';
 import { personnelService } from '@/app/services/personnelService';
 import type { PersonnelRequest, PersonnelUpdate, Genre, TypeContrat } from '@/app/types/personnel';
 import { GenreLabels, TypeContratLabels } from '@/app/types/personnel';
+import { FormInput } from '@/app/components/common/FormInput';
+import { FormSelect } from '@/app/components/common/FormSelect';
+import { FormTextarea } from '@/app/components/common/FormTextarea';
 
 interface PersonnelFormProps {
   initialData?: PersonnelUpdate | null;
   isEditMode: boolean;
   id?: number;
 }
+
+const genreOptions = Object.entries(GenreLabels).map(([value, label]) => ({ value, label }));
+const contratOptions = [
+  { value: '', label: 'Non spécifié' },
+  ...Object.entries(TypeContratLabels).map(([value, label]) => ({ value, label }))
+];
 
 const PersonnelForm: React.FC<PersonnelFormProps> = ({ initialData, isEditMode, id }) => {
   const router = useRouter();
@@ -80,10 +89,14 @@ const PersonnelForm: React.FC<PersonnelFormProps> = ({ initialData, isEditMode, 
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
-    setForm(prev => ({
-      ...prev,
-      [name]: type === 'number' ? (value ? parseFloat(value) : null) : value === '' ? null : value,
-    }));
+    if (type === 'checkbox') {
+      setForm(prev => ({ ...prev, [name]: (e.target as HTMLInputElement).checked }));
+    } else {
+      setForm(prev => ({
+        ...prev,
+        [name]: value === '' ? null : (type === 'number' ? parseFloat(value) : value),
+      }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,91 +123,184 @@ const PersonnelForm: React.FC<PersonnelFormProps> = ({ initialData, isEditMode, 
     }
   };
 
-  if (fetching) return <div className="p-6">Chargement...</div>;
+  if (fetching) return <div className="p-6 text-center text-gray-500">Chargement...</div>;
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="flex items-center gap-4 mb-6">
-        <button onClick={() => router.back()} className="text-gray-600 hover:text-indigo-600">
-          <FaArrowLeft /> Retour
-        </button>
-        <h1 className="text-2xl font-bold">{isEditMode ? 'Modifier le personnel' : 'Nouveau personnel'}</h1>
-      </div>
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl p-6 space-y-6 max-w-3xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium">Matricule *</label>
-            <input name="matricule" value={form.matricule} onChange={handleChange} className="border p-2 rounded w-full" required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Nom *</label>
-            <input name="nom" value={form.nom} onChange={handleChange} className="border p-2 rounded w-full" required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Prénom *</label>
-            <input name="prenom" value={form.prenom} onChange={handleChange} className="border p-2 rounded w-full" required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Date naissance</label>
-            <input name="dateNaissance" type="date" value={form.dateNaissance || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Genre *</label>
-            <select name="genre" value={form.genre} onChange={handleChange} className="border p-2 rounded w-full">
-              {Object.entries(GenreLabels).map(([val, label]) => (
-                <option key={val} value={val}>{label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Fonction *</label>
-            <input name="fonction" value={form.fonction} onChange={handleChange} className="border p-2 rounded w-full" required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Service</label>
-            <input name="service" value={form.service || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Téléphone</label>
-            <input name="telephone" value={form.telephone || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Email</label>
-            <input name="email" type="email" value={form.email || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Adresse</label>
-            <input name="adresse" value={form.adresse || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Date embauche</label>
-            <input name="dateEmbauche" type="date" value={form.dateEmbauche || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Salaire</label>
-            <input name="salaire" type="number" step="0.01" value={form.salaire || ''} onChange={handleChange} className="border p-2 rounded w-full" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Type contrat</label>
-            <select name="typeContrat" value={form.typeContrat || ''} onChange={handleChange} className="border p-2 rounded w-full">
-              <option value="">Non spécifié</option>
-              {Object.entries(TypeContratLabels).map(([val, label]) => (
-                <option key={val} value={val}>{label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Photo (URL)</label>
-            <input name="photo" value={form.photo || ''} onChange={handleChange} className="border p-2 rounded w-full" placeholder="URL de la photo" />
-          </div>
-        </div>
-        <div className="flex justify-end gap-4 pt-4">
-          <button type="button" onClick={() => router.back()} className="border px-4 py-2 rounded">Annuler</button>
-          <button type="submit" disabled={loading} className="bg-indigo-600 text-white px-4 py-2 rounded flex items-center gap-2">
-            <FaSave /> {loading ? 'Enregistrement...' : 'Enregistrer'}
+      <div className="max-w-5xl mx-auto">
+        <div className="flex items-center gap-4 mb-6">
+          <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600">
+            <FaArrowLeft /> Retour
           </button>
+          <h1 className="text-2xl font-bold text-gray-800">{isEditMode ? 'Modifier le personnel' : 'Nouveau personnel'}</h1>
         </div>
-      </form>
+
+        <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm p-6 space-y-8">
+          {/* Section Identité */}
+          <div>
+            <h3 className="text-lg font-semibold text-indigo-600 flex items-center gap-2 mb-4">
+              <FaUser /> Identité
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <FormInput
+                label="Matricule "
+                name="matricule"
+                value={form.matricule}
+                onChange={handleChange}
+                required
+                icon={<FaIdCard />}
+              />
+              <FormInput
+                label="Nom "
+                name="nom"
+                value={form.nom}
+                onChange={handleChange}
+                required
+                icon={<FaUser />}
+              />
+              <FormInput
+                label="Prénom *"
+                name="prenom"
+                value={form.prenom}
+                onChange={handleChange}
+                required
+                icon={<FaUser />}
+              />
+              <FormInput
+                label="Date de naissance"
+                name="dateNaissance"
+                type="date"
+                value={form.dateNaissance || ''}
+                onChange={handleChange}
+                icon={<FaCalendarAlt />}
+              />
+              <FormSelect
+                label="Genre "
+                name="genre"
+                value={form.genre}
+                onChange={handleChange}
+                options={genreOptions}
+                required
+                icon={<FaUser />}
+              />
+            </div>
+          </div>
+
+          {/* Section Contact */}
+          <div>
+            <h3 className="text-lg font-semibold text-indigo-600 flex items-center gap-2 mb-4">
+              <FaPhone /> Contact
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <FormInput
+                label="Téléphone"
+                name="telephone"
+                value={form.telephone || ''}
+                onChange={handleChange}
+                icon={<FaPhone />}
+              />
+              <FormInput
+                label="Email"
+                name="email"
+                type="email"
+                value={form.email || ''}
+                onChange={handleChange}
+                icon={<FaEnvelope />}
+              />
+              <FormInput
+                label="Adresse"
+                name="adresse"
+                value={form.adresse || ''}
+                onChange={handleChange}
+                icon={<FaMapMarkerAlt />}
+              />
+            </div>
+          </div>
+
+          {/* Section Professionnelle */}
+          <div>
+            <h3 className="text-lg font-semibold text-indigo-600 flex items-center gap-2 mb-4">
+              <FaBriefcase /> Informations professionnelles
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <FormInput
+                label="Fonction "
+                name="fonction"
+                value={form.fonction}
+                onChange={handleChange}
+                required
+                icon={<FaBriefcase />}
+              />
+              <FormInput
+                label="Service"
+                name="service"
+                value={form.service || ''}
+                onChange={handleChange}
+                icon={<FaBriefcase />}
+              />
+              <FormSelect
+                label="Type de contrat"
+                name="typeContrat"
+                value={form.typeContrat || ''}
+                onChange={handleChange}
+                options={contratOptions}
+              />
+              <FormInput
+                label="Date d'embauche"
+                name="dateEmbauche"
+                type="date"
+                value={form.dateEmbauche || ''}
+                onChange={handleChange}
+                icon={<FaCalendarAlt />}
+              />
+              <FormInput
+                label="Salaire"
+                name="salaire"
+                type="number"
+                step="0.01"
+                value={form.salaire ?? ''}
+                onChange={handleChange}
+                icon={<FaDollarSign />}
+              />
+            </div>
+          </div>
+
+          {/* Section Photo */}
+          <div>
+            <h3 className="text-lg font-semibold text-indigo-600 flex items-center gap-2 mb-4">
+              <FaCamera /> Photo
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+              <FormInput
+                label="URL de la photo"
+                name="photo"
+                value={form.photo || ''}
+                onChange={handleChange}
+                icon={<FaCamera />}
+                placeholder="https://exemple.com/photo.jpg"
+              />
+            </div>
+          </div>
+
+          {/* Boutons */}
+          <div className="flex justify-end gap-4 pt-4 border-t border-gray-200">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="border border-gray-300 px-6 py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="bg-indigo-600 text-white px-6 py-2 rounded-lg flex items-center gap-2 hover:bg-indigo-700 transition disabled:opacity-50"
+            >
+              <FaSave /> {loading ? 'Enregistrement...' : 'Enregistrer'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 };

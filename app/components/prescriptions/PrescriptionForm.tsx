@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { FaSave, FaArrowLeft, FaUserMd, FaUserInjured, FaCalendarAlt, FaPlus, FaTrash, FaSearch, FaPen } from 'react-icons/fa';
+import { FaSave, FaArrowLeft, FaCalendarAlt, FaPlus, FaTrash, FaSearch, FaPen } from 'react-icons/fa';
 import { FormInput } from '../common/FormInput';
 import { FormSelect } from '../common/FormSelect';
 import { FormTextarea } from '../common/FormTextarea';
@@ -11,7 +11,12 @@ import { PatientSearchSelect } from '../common/PatientSearchSelect';
 import { MedecinSearchSelect } from '../common/MedecinSearchSelect';
 import { MedicamentSearchSelect } from '../common/MedicamentSearchSelect';
 import { prescriptionService } from '@/app/services/prescriptionService';
-import { TypePrescription, StatutPrescription, PrescriptionCreate, PrescriptionMedicament } from '@/app/types/prescription';
+import { examenService } from '@/app/services/examenService';
+import { soinInfirmierService } from '@/app/services/soinInfirmierService';
+import { categorieExamenService } from '@/app/services/categorieExamenService';
+import { TypePrescription, StatutPrescription, PrescriptionCreate } from '@/app/types/prescription';
+import { StatutExamen, ConfidentialiteExamen, STATUT_EXAMEN_OPTIONS, CONFIDENTIALITE_OPTIONS } from '@/app/types/examen';
+import { StatutSoin, STATUT_SOIN_OPTIONS, PrescriptionSoin } from '@/app/types/soin';
 
 const typeOptions = Object.values(TypePrescription).map(t => ({ value: t, label: t }));
 const statutOptions = Object.values(StatutPrescription).map(s => ({ value: s, label: s }));
@@ -21,6 +26,7 @@ interface Props {
   isEditing?: boolean;
 }
 
+// Lignes de médicaments
 interface MedicamentLine {
   id?: number;
   nomLibre?: string;
@@ -33,12 +39,20 @@ interface MedicamentLine {
 
 export default function PrescriptionForm({ initialData, isEditing = false }: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlType = searchParams.get('type') as TypePrescription | null;
+
+  const initialType = urlType && Object.values(TypePrescription).includes(urlType)
+    ? urlType
+    : TypePrescription.Medicament;
+
   const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState<any[]>([]);
   const [formData, setFormData] = useState<PrescriptionCreate>({
     idPatient: 0,
     idMedecin: 0,
     datePrescription: new Date().toISOString().slice(0, 16),
-    typePrescription: TypePrescription.Medicament,
+    typePrescription: initialType,
     description: '',
     instructions: '',
     urgente: false,
@@ -51,6 +65,8 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
     prescriptionsMedicaments: []
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Médicaments
   const [medicaments, setMedicaments] = useState<MedicamentLine[]>([]);
   const [newMedicament, setNewMedicament] = useState<MedicamentLine>({
     id: undefined,
@@ -63,6 +79,29 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
   });
   const [customMode, setCustomMode] = useState(false);
 
+  // Examens
+  const [examens, setExamens] = useState<any[]>([]);
+  const [newExamen, setNewExamen] = useState({
+    typeExamen: '',
+    idCategorieExamen: 0,
+    datePlanification: '',
+    dateRealisation: '',
+    laboratoire: '',
+    technicien: '',
+    statut: 'Prescrit' as StatutExamen,
+    confidentialite: 'Normal' as ConfidentialiteExamen
+  });
+
+  // Soins
+  const [soins, setSoins] = useState<PrescriptionSoin[]>([]);
+  const [newSoin, setNewSoin] = useState<PrescriptionSoin>({
+    description: '',
+    instructions: '',
+    frequence: '',
+    duree: '',
+    statut: StatutSoin.Prescrit
+  });
+
   useEffect(() => {
     if (initialData) {
       setFormData({
@@ -71,7 +110,7 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
         prescriptionsMedicaments: initialData.prescriptionsMedicaments || []
       });
       if (initialData.prescriptionsMedicaments) {
-        const mapped = initialData.prescriptionsMedicaments.map(m => ({
+        const mapped = initialData.prescriptionsMedicaments.map((m: any) => ({
           id: m.idMedicament,
           nomLibre: m.medicamentNom || '',
           posologie: m.posologie,
@@ -83,8 +122,10 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
         setMedicaments(mapped);
       }
     }
+    categorieExamenService.getAllList().then(setCategories).catch(console.error);
   }, [initialData]);
 
+  // Gestionnaires communs
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     if (type === 'checkbox') {
@@ -97,36 +138,15 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
   const handlePatientChange = (id: number | null) => setFormData(prev => ({ ...prev, idPatient: id || 0 }));
   const handleMedecinChange = (id: number | null) => setFormData(prev => ({ ...prev, idMedecin: id || 0 }));
 
-  const validate = () => {
-    const err: Record<string, string> = {};
-    if (!formData.idPatient) err.idPatient = 'Patient requis';
-    if (!formData.idMedecin) err.idMedecin = 'Médecin requis';
-    if (!formData.datePrescription) err.datePrescription = 'Date requise';
-    if (!formData.description?.trim()) err.description = 'Description requise';
-    if (formData.typePrescription === TypePrescription.Medicament) {
-      if (medicaments.length === 0) err.medicaments = 'Au moins un médicament est requis';
-      for (let i = 0; i < medicaments.length; i++) {
-        const m = medicaments[i];
-        if (m.isCustom && !m.nomLibre?.trim()) err[`med_${i}`] = 'Nom du médicament requis';
-        else if (!m.isCustom && !m.id) err[`med_${i}`] = 'Médicament non sélectionné';
-        if (!m.posologie) err[`poso_${i}`] = 'Posologie requise';
-      }
-    }
-    setErrors(err);
-    return Object.keys(err).length === 0;
-  };
-
+  // ---- Médicaments ----
   const handleAddMedicament = () => {
-    if (customMode) {
-      if (!newMedicament.nomLibre?.trim()) {
-        toast.error('Veuillez saisir un nom de médicament');
-        return;
-      }
-    } else {
-      if (!newMedicament.id) {
-        toast.error('Veuillez sélectionner un médicament');
-        return;
-      }
+    if (customMode && !newMedicament.nomLibre?.trim()) {
+      toast.error('Veuillez saisir un nom de médicament');
+      return;
+    }
+    if (!customMode && !newMedicament.id) {
+      toast.error('Veuillez sélectionner un médicament');
+      return;
     }
     if (!newMedicament.posologie) {
       toast.error('La posologie est requise');
@@ -175,11 +195,76 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
     });
   };
 
+  // ---- Examens ----
+  const handleAddExamen = () => {
+    if (!newExamen.typeExamen || !newExamen.idCategorieExamen) {
+      toast.error('Type et catégorie requis');
+      return;
+    }
+    setExamens(prev => [...prev, { ...newExamen }]);
+    setNewExamen({
+      typeExamen: '',
+      idCategorieExamen: 0,
+      datePlanification: '',
+      dateRealisation: '',
+      laboratoire: '',
+      technicien: '',
+      statut: 'Prescrit' as StatutExamen,
+      confidentialite: 'Normal' as ConfidentialiteExamen
+    });
+  };
+
+  const handleRemoveExamen = (index: number) => {
+    setExamens(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // ---- Soins ----
+  const handleAddSoin = () => {
+    if (!newSoin.description) {
+      toast.error('Description requise');
+      return;
+    }
+    setSoins(prev => [...prev, { ...newSoin }]);
+    setNewSoin({
+      description: '',
+      instructions: '',
+      frequence: '',
+      duree: '',
+      statut: StatutSoin.Prescrit
+    });
+  };
+
+  const handleRemoveSoin = (index: number) => {
+    setSoins(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // ---- Validation ----
+  const validate = () => {
+    const err: Record<string, string> = {};
+    if (!formData.idPatient) err.idPatient = 'Patient requis';
+    if (!formData.idMedecin) err.idMedecin = 'Médecin requis';
+    if (!formData.datePrescription) err.datePrescription = 'Date requise';
+    if (!formData.description?.trim()) err.description = 'Description requise';
+    if (formData.typePrescription === TypePrescription.Medicament && medicaments.length === 0) {
+      err.medicaments = 'Au moins un médicament est requis';
+    }
+    if (formData.typePrescription === TypePrescription.Examen && examens.length === 0) {
+      err.examens = 'Au moins un examen est requis';
+    }
+    if (formData.typePrescription === TypePrescription.Soin && soins.length === 0) {
+      err.soins = 'Au moins un soin est requis';
+    }
+    setErrors(err);
+    return Object.keys(err).length === 0;
+  };
+
+  // ---- Soumission ----
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
     setLoading(true);
     try {
+      // Créer la prescription
       const payload = {
         ...formData,
         datePrescription: new Date(formData.datePrescription).toISOString(),
@@ -197,18 +282,61 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
             }))
           : undefined
       };
+
+      let prescriptionResponse;
       if (isEditing && initialData?.idPrescription) {
-        await prescriptionService.update(initialData.idPrescription, payload);
+        prescriptionResponse = await prescriptionService.update(initialData.idPrescription, payload);
         toast.success('Prescription modifiée');
       } else {
-        await prescriptionService.create(payload);
+        prescriptionResponse = await prescriptionService.create(payload);
         toast.success('Prescription créée');
       }
+      const prescriptionId = prescriptionResponse.idPrescription;
+
+      // ---- Création des examens ----
+      if (formData.typePrescription === TypePrescription.Examen && examens.length > 0) {
+        const examensPayload = examens.map(e => ({
+          ...e,
+          idPatient: formData.idPatient,
+          idMedecinPrescripteur: formData.idMedecin,
+          idPrescription: prescriptionId,
+          datePrescription: new Date().toISOString()
+        }));
+        await examenService.createBatch({ idPrescription: prescriptionId, examens: examensPayload });
+        toast.success(`${examens.length} examen(s) créé(s)`);
+      }
+
+      // ---- Création des soins ----
+      if (formData.typePrescription === TypePrescription.Soin && soins.length > 0) {
+        for (const s of soins) {
+          await soinInfirmierService.createPrescription({
+            idPrescription: prescriptionId,
+            idPatient: formData.idPatient,
+            description: s.description,
+            instructions: s.instructions,
+            frequence: s.frequence,
+            duree: s.duree,
+            statut: s.statut
+          });
+        }
+        toast.success(`${soins.length} soin(s) créé(s)`);
+      }
+
       router.push('/prescriptions');
     } catch (error) {
       toast.error('Erreur');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const getTitle = () => {
+    if (isEditing) return 'Modifier la prescription';
+    switch (formData.typePrescription) {
+      case TypePrescription.Medicament: return 'Nouvelle prescription médicament';
+      case TypePrescription.Examen: return 'Nouvelle prescription examen';
+      case TypePrescription.Soin: return 'Nouvelle prescription soin';
+      default: return 'Nouvelle prescription';
     }
   };
 
@@ -219,7 +347,7 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
           <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600">
             <FaArrowLeft /> Retour
           </button>
-          <h1 className="text-2xl font-bold">{isEditing ? 'Modifier prescription' : 'Nouvelle prescription'}</h1>
+          <h1 className="text-2xl font-bold">{getTitle()}</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6 space-y-6">
@@ -244,108 +372,121 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
           <FormTextarea label="Description" name="description" value={formData.description} onChange={handleChange} rows={3} required error={errors.description} />
           <FormTextarea label="Instructions" name="instructions" value={formData.instructions || ''} onChange={handleChange} rows={2} />
 
-          {/* Section médicaments si type = Médicament */}
+          {/* Section Médicaments */}
           {formData.typePrescription === TypePrescription.Medicament && (
             <div className="border-t border-gray-200 pt-4">
               <h3 className="text-lg font-semibold mb-3">Médicaments prescrits</h3>
-              <div className="space-y-4">
-                {/* Ligne d'ajout */}
-                <div className="bg-gray-50 p-4 rounded-lg space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium text-gray-700">Ajouter un médicament</span>
-                    <button type="button" onClick={toggleCustomMode} className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
-                      {customMode ? <FaSearch /> : <FaPen />} {customMode ? 'Utiliser la pharmacie' : 'Saisie libre'}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 items-end">
-                    {customMode ? (
-                      <input
-                        type="text"
-                        placeholder="Nom du médicament (libre)"
-                        value={newMedicament.nomLibre || ''}
-                        onChange={e => setNewMedicament(prev => ({ ...prev, nomLibre: e.target.value, isCustom: true }))}
-                        className="col-span-2 border rounded-md p-2"
-                      />
-                    ) : (
-                      <div className="col-span-2">
-                        <MedicamentSearchSelect
-                          value={newMedicament.id || null}
-                          onChange={(id, nom) => id && handleMedicamentSelect(id, nom || '')}
-                          placeholder="Rechercher un médicament..."
-                        />
-                      </div>
-                    )}
-                    <input
-                      type="text"
-                      placeholder="Posologie *"
-                      value={newMedicament.posologie}
-                      onChange={e => setNewMedicament(prev => ({ ...prev, posologie: e.target.value }))}
-                      className="border rounded-md p-2"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Durée"
-                      value={newMedicament.dureeTraitement}
-                      onChange={e => setNewMedicament(prev => ({ ...prev, dureeTraitement: e.target.value }))}
-                      className="border rounded-md p-2"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Qté"
-                      value={newMedicament.quantitePrescrite}
-                      onChange={e => setNewMedicament(prev => ({ ...prev, quantitePrescrite: parseInt(e.target.value) || 1 }))}
-                      className="border rounded-md p-2 w-24"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddMedicament}
-                      className="bg-indigo-600 text-white px-3 py-2 rounded-md flex items-center justify-center gap-1 h-10"
-                    >
-                      <FaPlus size={12} /> Ajouter
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Instructions spécifiques pour ce médicament"
-                    value={newMedicament.instructions}
-                    onChange={e => setNewMedicament(prev => ({ ...prev, instructions: e.target.value }))}
-                    className="w-full border rounded-md p-2 mt-2"
-                  />
+              <div className="bg-gray-50 p-4 rounded-lg space-y-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium text-gray-700">Ajouter un médicament</span>
+                  <button type="button" onClick={toggleCustomMode} className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                    {customMode ? <FaSearch /> : <FaPen />} {customMode ? 'Utiliser la pharmacie' : 'Saisie libre'}
+                  </button>
                 </div>
-
-                {/* Tableau des médicaments ajoutés */}
-                {medicaments.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200 text-sm">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-4 py-2 text-left">Médicament</th>
-                          <th className="px-4 py-2 text-left">Posologie</th>
-                          <th className="px-4 py-2 text-left">Durée</th>
-                          <th className="px-4 py-2 text-left">Qté</th>
-                          <th className="px-4 py-2 text-left">Instructions</th>
-                          <th className="px-4 py-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {medicaments.map((med, idx) => (
-                          <tr key={idx}>
-                            <td className="px-4 py-2">{med.isCustom ? med.nomLibre : `[${med.id}] ${med.nomLibre}`}</td>
-                            <td className="px-4 py-2">{med.posologie}</td>
-                            <td className="px-4 py-2">{med.dureeTraitement || '-'}</td>
-                            <td className="px-4 py-2">{med.quantitePrescrite}</td>
-                            <td className="px-4 py-2">{med.instructions || '-'}</td>
-                            <td className="px-4 py-2">
-                              <button type="button" onClick={() => handleRemoveMedicament(idx)} className="text-red-500 hover:text-red-700"><FaTrash /></button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {errors.medicaments && <p className="text-sm text-red-600 mt-2">{errors.medicaments}</p>}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 items-end">
+                  {customMode ? (
+                    <input type="text" placeholder="Nom du médicament" value={newMedicament.nomLibre || ''} onChange={e => setNewMedicament(prev => ({ ...prev, nomLibre: e.target.value, isCustom: true }))} className="col-span-2 border rounded p-2" />
+                  ) : (
+                    <div className="col-span-2">
+                      <MedicamentSearchSelect value={newMedicament.id || null} onChange={(id, nom) => id && handleMedicamentSelect(id, nom || '')} placeholder="Rechercher..." />
+                    </div>
+                  )}
+                  <input type="text" placeholder="Posologie *" value={newMedicament.posologie} onChange={e => setNewMedicament(prev => ({ ...prev, posologie: e.target.value }))} className="border rounded p-2" />
+                  <input type="text" placeholder="Durée" value={newMedicament.dureeTraitement} onChange={e => setNewMedicament(prev => ({ ...prev, dureeTraitement: e.target.value }))} className="border rounded p-2" />
+                  <input type="number" placeholder="Qté" value={newMedicament.quantitePrescrite} onChange={e => setNewMedicament(prev => ({ ...prev, quantitePrescrite: parseInt(e.target.value) || 1 }))} className="border rounded p-2 w-24" />
+                  <button type="button" onClick={handleAddMedicament} className="bg-indigo-600 text-white px-3 py-2 rounded-md flex items-center justify-center gap-1 h-10"><FaPlus /> Ajouter</button>
+                </div>
+                <input type="text" placeholder="Instructions spécifiques" value={newMedicament.instructions} onChange={e => setNewMedicament(prev => ({ ...prev, instructions: e.target.value }))} className="w-full border rounded p-2 mt-2" />
               </div>
+              {medicaments.length > 0 && (
+                <div className="overflow-x-auto mt-2">
+                  <table className="min-w-full divide-y text-sm">
+                    <thead className="bg-gray-50"><tr><th>Médicament</th><th>Posologie</th><th>Durée</th><th>Qté</th><th>Instructions</th><th></th></tr></thead>
+                    <tbody>
+                      {medicaments.map((med, idx) => (
+                        <tr key={idx} className="border-t"><td className="px-4 py-2">{med.isCustom ? med.nomLibre : `[${med.id}] ${med.nomLibre}`}</td><td>{med.posologie}</td><td>{med.dureeTraitement || '-'}</td><td>{med.quantitePrescrite}</td><td>{med.instructions || '-'}</td><td><button type="button" onClick={() => handleRemoveMedicament(idx)} className="text-red-500"><FaTrash /></button></td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {errors.medicaments && <p className="text-sm text-red-600">{errors.medicaments}</p>}
+            </div>
+          )}
+
+          {/* Section Examens */}
+          {formData.typePrescription === TypePrescription.Examen && (
+            <div className="border-t border-gray-200 pt-4">
+              <h3 className="text-lg font-semibold mb-3">Examens prescrits</h3>
+              <div className="bg-gray-50 p-4 rounded-lg space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <input type="text" placeholder="Type d'examen *" value={newExamen.typeExamen} onChange={e => setNewExamen({...newExamen, typeExamen: e.target.value})} className="border rounded p-2" />
+                  <select value={newExamen.idCategorieExamen} onChange={e => setNewExamen({...newExamen, idCategorieExamen: parseInt(e.target.value)})} className="border rounded p-2">
+                    <option value={0}>Catégorie *</option>
+                    {categories.map((c: any) => <option key={c.idCategorieExamen} value={c.idCategorieExamen}>{c.libelle}</option>)}
+                  </select>
+                  <input type="datetime-local" value={newExamen.datePlanification || ''} onChange={e => setNewExamen({...newExamen, datePlanification: e.target.value})} className="border rounded p-2" />
+                  <input type="datetime-local" value={newExamen.dateRealisation || ''} onChange={e => setNewExamen({...newExamen, dateRealisation: e.target.value})} className="border rounded p-2" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <input type="text" placeholder="Laboratoire" value={newExamen.laboratoire || ''} onChange={e => setNewExamen({...newExamen, laboratoire: e.target.value})} className="border rounded p-2" />
+                  <input type="text" placeholder="Technicien" value={newExamen.technicien || ''} onChange={e => setNewExamen({...newExamen, technicien: e.target.value})} className="border rounded p-2" />
+                  <select value={newExamen.statut} onChange={e => setNewExamen({...newExamen, statut: e.target.value as StatutExamen})} className="border rounded p-2">
+                    {STATUT_EXAMEN_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <select value={newExamen.confidentialite} onChange={e => setNewExamen({...newExamen, confidentialite: e.target.value as ConfidentialiteExamen})} className="border rounded p-2">
+                    {CONFIDENTIALITE_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <button type="button" onClick={handleAddExamen} className="bg-indigo-600 text-white px-3 py-2 rounded-md flex items-center gap-1"><FaPlus /> Ajouter examen</button>
+              </div>
+              {examens.length > 0 && (
+                <div className="overflow-x-auto mt-2">
+                  <table className="min-w-full divide-y text-sm">
+                    <thead><tr><th>Type</th><th>Catégorie</th><th>Statut</th><th>Planification</th><th></th></tr></thead>
+                    <tbody>
+                      {examens.map((ex, idx) => (
+                        <tr key={idx} className="border-t"><td>{ex.typeExamen}</td><td>{categories.find(c => c.idCategorieExamen === ex.idCategorieExamen)?.libelle || ex.idCategorieExamen}</td><td>{ex.statut}</td><td>{ex.datePlanification || '-'}</td><td><button type="button" onClick={() => handleRemoveExamen(idx)} className="text-red-500"><FaTrash /></button></td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {errors.examens && <p className="text-sm text-red-600">{errors.examens}</p>}
+            </div>
+          )}
+
+          {/* Section Soins */}
+          {formData.typePrescription === TypePrescription.Soin && (
+            <div className="border-t border-gray-200 pt-4">
+              <h3 className="text-lg font-semibold mb-3">Soins prescrits</h3>
+              <div className="bg-gray-50 p-4 rounded-lg space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input type="text" placeholder="Description *" value={newSoin.description} onChange={e => setNewSoin({...newSoin, description: e.target.value})} className="border rounded p-2" />
+                  <input type="text" placeholder="Instructions" value={newSoin.instructions || ''} onChange={e => setNewSoin({...newSoin, instructions: e.target.value})} className="border rounded p-2" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input type="text" placeholder="Fréquence" value={newSoin.frequence || ''} onChange={e => setNewSoin({...newSoin, frequence: e.target.value})} className="border rounded p-2" />
+                  <input type="text" placeholder="Durée" value={newSoin.duree || ''} onChange={e => setNewSoin({...newSoin, duree: e.target.value})} className="border rounded p-2" />
+                  <select value={newSoin.statut} onChange={e => setNewSoin({...newSoin, statut: e.target.value as StatutSoin})} className="border rounded p-2">
+                    {STATUT_SOIN_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <button type="button" onClick={handleAddSoin} className="bg-indigo-600 text-white px-3 py-2 rounded-md flex items-center gap-1"><FaPlus /> Ajouter soin</button>
+              </div>
+              {soins.length > 0 && (
+                <div className="overflow-x-auto mt-2">
+                  <table className="min-w-full divide-y text-sm">
+                    <thead><tr><th>Description</th><th>Fréquence</th><th>Durée</th><th>Statut</th><th></th></tr></thead>
+                    <tbody>
+                      {soins.map((s, idx) => (
+                        <tr key={idx} className="border-t"><td>{s.description}</td><td>{s.frequence || '-'}</td><td>{s.duree || '-'}</td><td>{s.statut}</td><td><button type="button" onClick={() => handleRemoveSoin(idx)} className="text-red-500"><FaTrash /></button></td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {errors.soins && <p className="text-sm text-red-600">{errors.soins}</p>}
             </div>
           )}
 
@@ -356,12 +497,9 @@ export default function PrescriptionForm({ initialData, isEditing = false }: Pro
           </div>
           <FormTextarea label="Notes complémentaires" name="notesComplementaires" value={formData.notesComplementaires || ''} onChange={handleChange} rows={2} />
 
-          {/* Boutons */}
           <div className="flex justify-end gap-4 pt-4">
-            <button type="button" onClick={() => router.back()} className="border border-gray-300 px-6 py-2 rounded-lg text-gray-700 hover:bg-gray-50">
-              Annuler
-            </button>
-            <button type="submit" disabled={loading} className="bg-indigo-600 text-white px-6 py-2 rounded-lg flex items-center gap-2 hover:bg-indigo-500">
+            <button type="button" onClick={() => router.back()} className="border px-6 py-2 rounded-lg">Annuler</button>
+            <button type="submit" disabled={loading} className="bg-indigo-600 text-white px-6 py-2 rounded-lg flex items-center gap-2">
               <FaSave /> {loading ? 'Enregistrement...' : 'Enregistrer'}
             </button>
           </div>

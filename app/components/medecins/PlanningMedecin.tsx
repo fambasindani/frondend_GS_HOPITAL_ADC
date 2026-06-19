@@ -10,17 +10,30 @@ import { RendezVous } from '@/app/types/planningService';
 import { planningService } from '@/app/services/planningService ';
 import { FormSelect } from '../common/FormSelect';
 
-
+// ✅ Options de statut avec les valeurs exactes de l'enum (avec accents)
 const statutOptions = [
   { value: '', label: 'Tous les statuts' },
-  { value: 'Programme', label: 'Programmé' },
-  { value: 'Confirme', label: 'Confirmé' },
-  { value: 'Annule', label: 'Annulé' },
-  { value: 'Termine', label: 'Terminé' },
-  { value: 'NonPresente', label: 'Non présenté' },
+  { value: 'Programmé', label: 'Programmé' },
+  { value: 'Confirmé', label: 'Confirmé' },
+  { value: 'Annulé', label: 'Annulé' },
+  { value: 'Terminé', label: 'Terminé' },
+  { value: 'NonPrésenté', label: 'Non présenté' },
 ];
 
+// Couleurs pour chaque statut (clés exactes)
+const badgeStyles: Record<string, string> = {
+  'Programmé': 'bg-blue-100 text-blue-800',
+  'Confirmé': 'bg-green-100 text-green-800',
+  'Annulé': 'bg-red-100 text-red-800',
+  'Terminé': 'bg-gray-100 text-gray-800',
+  'NonPrésenté': 'bg-yellow-100 text-yellow-800',
+};
+
 const PlanningMedecin: React.FC = () => {
+  // À adapter : récupérer l'ID du médecin connecté (ex: depuis le contexte d'authentification)
+  // Pour l'exemple, on utilise 0 comme fallback (tous les médecins)
+  const medecinId = 0; // À remplacer par la vraie valeur
+
   const [pagedData, setPagedData] = useState<PagedResult<RendezVous> | null>(null);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
@@ -42,6 +55,7 @@ const PlanningMedecin: React.FC = () => {
       const params: any = {
         pageIndex: pagination.pageIndex,
         pageSize: pagination.pageSize,
+        idMedecin: medecinId || undefined, // si medecinId > 0
       };
       if (filters.start) params.start = filters.start;
       if (filters.end) params.end = filters.end;
@@ -58,7 +72,8 @@ const PlanningMedecin: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const statsData = await planningService.getStats();
+      // Appel à l'endpoint stats/aujourdhui avec l'ID du médecin
+      const statsData = await planningService.getStats(medecinId || undefined);
       setStats(statsData);
     } catch (error) {
       console.error(error);
@@ -77,15 +92,11 @@ const PlanningMedecin: React.FC = () => {
   };
 
   const getStatutBadge = (statut: string) => {
-    const styles: Record<string, string> = {
-      Programme: 'bg-blue-100 text-blue-800',
-      Confirme: 'bg-green-100 text-green-800',
-      Annule: 'bg-red-100 text-red-800',
-      Termine: 'bg-gray-100 text-gray-800',
-      NonPresente: 'bg-yellow-100 text-yellow-800',
-    };
-    return `inline-flex rounded-full px-2 py-1 text-xs font-semibold ${styles[statut] || 'bg-gray-100'}`;
+    const style = badgeStyles[statut] || 'bg-gray-100 text-gray-800';
+    return `inline-flex rounded-full px-2 py-1 text-xs font-semibold ${style}`;
   };
+
+  if (loading) return <Loading size="lg" text="Chargement..." />;
 
   return (
     <div className="space-y-6 p-6">
@@ -178,11 +189,11 @@ const PlanningMedecin: React.FC = () => {
                       onChange={(e) => handleStatutChange(rdv.idRdv, e.target.value)}
                       className="rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
                     >
-                      <option value="Programme">Programmé</option>
-                      <option value="Confirme">Confirmé</option>
-                      <option value="Annule">Annulé</option>
-                      <option value="Termine">Terminé</option>
-                      <option value="NonPresente">Non présenté</option>
+                      <option value="Programmé">Programmé</option>
+                      <option value="Confirmé">Confirmé</option>
+                      <option value="Annulé">Annulé</option>
+                      <option value="Terminé">Terminé</option>
+                      <option value="NonPrésenté">Non présenté</option>
                     </select>
                     {rdv.idConsultation && (
                       <button

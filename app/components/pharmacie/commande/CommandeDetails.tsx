@@ -6,28 +6,21 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
 import {
-  FaArrowLeft,
-  FaBuilding,
-  FaCalendarAlt,
-  FaDollarSign,
-  FaClipboardList,
-  FaEdit,
-  FaTrash,
-  FaCheckCircle,
-  FaTimesCircle
+  FaArrowLeft, FaBuilding, FaCalendarAlt, FaDollarSign, FaClipboardList,
+  FaEdit, FaTrash, FaCheckCircle, FaTimesCircle, FaTruck, FaInfoCircle
 } from 'react-icons/fa';
 import { useConfirm } from 'react-use-confirming-dialog';
 import Loading from '@/app/ui/Loading';
 import { commandeService } from '@/app/services/commandeService';
 import { CommandeFournisseur, StatutCommandeFournisseur } from '@/app/types/commande';
 
-const statutColors: Record<StatutCommandeFournisseur, string> = {
-  En_attente: 'bg-yellow-100 text-yellow-800',
-  Confirmee: 'bg-blue-100 text-blue-800',
-  Expediee: 'bg-purple-100 text-purple-800',
-  Recue_partiellement: 'bg-orange-100 text-orange-800',
-  Recue_completement: 'bg-green-100 text-green-800',
-  Annulee: 'bg-red-100 text-red-800'
+const statutStyles: Record<StatutCommandeFournisseur, string> = {
+  En_attente: 'bg-amber-50 text-amber-700 border-amber-200',
+  Confirmee: 'bg-blue-50 text-blue-700 border-blue-200',
+  Expediee: 'bg-purple-50 text-purple-700 border-purple-200',
+  Recue_partiellement: 'bg-orange-50 text-orange-700 border-orange-200',
+  Recue_completement: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Annulee: 'bg-red-50 text-red-700 border-red-200'
 };
 
 const statutLabels: Record<StatutCommandeFournisseur, string> = {
@@ -63,149 +56,109 @@ export default function CommandeDetails() {
       await commandeService.delete(commande.idCommande);
       toast.success('Commande supprimée');
       router.push('/pharmacie/commandes');
-    } catch {
-      toast.error('Erreur');
-    }
+    } catch { toast.error('Erreur'); }
   };
 
   if (loading) return <Loading />;
-  if (!commande) return <div className="p-6 text-center">Commande non trouvée</div>;
+  if (!commande) return <div className="p-10 text-center text-gray-500">Commande introuvable.</div>;
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center gap-4 mb-6">
-          <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600">
-            <FaArrowLeft /> Retour à la liste
-          </button>
-          <h1 className="text-2xl font-bold text-gray-800">Commande {commande.numeroCommande}</h1>
-        </div>
+    <div className="max-w-5xl mx-auto p-4 md:p-8">
+      <button onClick={() => router.back()} className="mb-6 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-indigo-600 transition">
+        <FaArrowLeft /> Retour à la liste
+      </button>
 
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4">
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-indigo-100 text-sm">Date de création</p>
-                <p className="text-white font-semibold">{format(new Date(commande.dateCommande), "dd MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
-              </div>
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statutColors[commande.statut]}`}>
-                {statutLabels[commande.statut]}
-              </span>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {/* Header Moderne */}
+        <div className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 text-white">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-3xl font-bold mb-1">Commande #{commande.numeroCommande}</h1>
+              <p className="opacity-80 text-sm flex items-center gap-2">
+                <FaCalendarAlt /> Créée le {format(new Date(commande.dateCommande), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
+              </p>
             </div>
-          </div>
-
-          <div className="p-6 space-y-6">
-            {/* Infos générales */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <FaBuilding className="text-indigo-500" />
-                  <div>
-                    <p className="text-sm text-gray-500">Fournisseur</p>
-                    <p className="font-semibold">{commande.fournisseurNom || '-'}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <FaCalendarAlt className="text-indigo-500" />
-                  <div>
-                    <p className="text-sm text-gray-500">Livraison prévue</p>
-                    <p>{commande.dateLivraisonPrevue ? format(new Date(commande.dateLivraisonPrevue), 'dd/MM/yyyy HH:mm') : '-'}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <FaCalendarAlt className="text-orange-500" />
-                  <div>
-                    <p className="text-sm text-gray-500">Livraison réelle</p>
-                    <p>{commande.dateLivraisonReelle ? format(new Date(commande.dateLivraisonReelle), 'dd/MM/yyyy HH:mm') : '-'}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <FaDollarSign className="text-green-500" />
-                  <div>
-                    <p className="text-sm text-gray-500">Montant total</p>
-                    <p className="font-semibold text-lg">${commande.montantTotal?.toFixed(2) || '0.00'}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  {commande.paiementEffectue ? <FaCheckCircle className="text-green-500" /> : <FaTimesCircle className="text-red-500" />}
-                  <div>
-                    <p className="text-sm text-gray-500">Paiement effectué</p>
-                    <p>{commande.paiementEffectue ? 'Oui' : 'Non'}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Mode de paiement */}
-            {commande.modePaiement && (
-              <div className="border-t pt-4">
-                <p className="text-sm text-gray-500">Mode de paiement</p>
-                <p className="font-medium">{commande.modePaiement}</p>
-              </div>
-            )}
-
-            {/* Détail des médicaments */}
-            {commande.details && commande.details.length > 0 && (
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2 mb-3">
-                  <FaClipboardList /> Médicaments commandés
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-2 text-left">Médicament</th>
-                        <th className="px-4 py-2 text-left">Qté commandée</th>
-                        <th className="px-4 py-2 text-left">Qté reçue</th>
-                        <th className="px-4 py-2 text-left">Prix unit. ($)</th>
-                        <th className="px-4 py-2 text-left">Remise</th>
-                        <th className="px-4 py-2 text-left">Total ($)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {commande.details.map((d, idx) => (
-                        <tr key={idx}>
-                          <td className="px-4 py-2">{d.medicamentNom || `ID ${d.idMedicament}`}</td>
-                          <td className="px-4 py-2">{d.quantiteCommandee}</td>
-                          <td className="px-4 py-2">{d.quantiteRecue ?? '-'}</td>
-                          <td className="px-4 py-2">{d.prixUnitaire}</td>
-                          <td className="px-4 py-2">{d.remise ? `${d.remise}%` : '-'}</td>
-                          <td className="px-4 py-2">${d.totalLigne?.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* Notes */}
-            {commande.notes && (
-              <div className="border-t pt-4">
-                <p className="text-sm text-gray-500">Notes</p>
-                <p className="italic text-gray-700">{commande.notes}</p>
-              </div>
-            )}
-
-            {/* Boutons actions */}
-            <div className="border-t pt-4 flex justify-end gap-3">
-              <button
-                onClick={() => router.push(`/pharmacie/commandes/${commande.idCommande}/modifier`)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2"
-              >
-                <FaEdit /> Modifier
-              </button>
-              <button
-                onClick={handleDelete}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg flex items-center gap-2"
-              >
-                <FaTrash /> Supprimer
-              </button>
-            </div>
+            <span className={`px-4 py-1.5 rounded-full text-sm font-bold border ${statutStyles[commande.statut]}`}>
+              {statutLabels[commande.statut]}
+            </span>
           </div>
         </div>
+
+        <div className="p-8 space-y-8">
+          {/* Grille d'Infos */}
+          <div className="grid md:grid-cols-3 gap-6">
+            <StatCard title="Fournisseur" value={commande.fournisseurNom} icon={FaBuilding} />
+            <StatCard title="Montant Total" value={`$${commande.montantTotal?.toFixed(2)}`} icon={FaDollarSign} />
+            <StatCard title="Paiement" value={commande.paiementEffectue ? 'Réglé' : 'En attente'} icon={commande.paiementEffectue ? FaCheckCircle : FaTimesCircle} />
+          </div>
+
+          {/* Dates de livraison */}
+          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100 grid md:grid-cols-2 gap-6">
+            <InfoItem label="Livraison Prévue" value={commande.dateLivraisonPrevue ? format(new Date(commande.dateLivraisonPrevue), 'dd/MM/yyyy') : '-'} icon={FaTruck} />
+            <InfoItem label="Livraison Réelle" value={commande.dateLivraisonReelle ? format(new Date(commande.dateLivraisonReelle), 'dd/MM/yyyy') : '-'} icon={FaTruck} />
+          </div>
+
+          {/* Table Détails */}
+          <section>
+            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <FaClipboardList /> Articles commandés
+            </h3>
+            <div className="border border-gray-100 rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
+                  <tr>
+                    <th className="px-6 py-4 text-left">Médicament</th>
+                    <th className="px-6 py-4 text-center">Qté</th>
+                    <th className="px-6 py-4 text-center">Reçue</th>
+                    <th className="px-6 py-4 text-right">Prix Unit.</th>
+                    <th className="px-6 py-4 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {commande.details?.map((d, i) => (
+                    <tr key={i} className="hover:bg-gray-50 transition">
+                      <td className="px-6 py-4 font-medium text-gray-900">{d.medicamentNom}</td>
+                      <td className="px-6 py-4 text-center">{d.quantiteCommandee}</td>
+                      <td className="px-6 py-4 text-center">{d.quantiteRecue ?? '-'}</td>
+                      <td className="px-6 py-4 text-right">${d.prixUnitaire}</td>
+                      <td className="px-6 py-4 text-right font-bold text-indigo-600">${d.totalLigne?.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="px-8 py-6 bg-gray-50 flex justify-end gap-3 border-t">
+          <button onClick={() => router.push(`/pharmacie/commandes/${id}/modifier`)} className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-sm hover:bg-gray-50 transition">Modifier</button>
+          <button onClick={handleDelete} className="px-5 py-2.5 bg-red-600 text-white rounded-lg font-semibold text-sm hover:bg-red-700 transition">Supprimer</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ title, value, icon: Icon }: any) {
+  return (
+    <div className="p-4 border border-gray-100 rounded-xl bg-white shadow-sm flex items-center gap-4">
+      <div className="bg-indigo-50 p-3 rounded-lg text-indigo-500"><Icon /></div>
+      <div>
+        <p className="text-[10px] uppercase font-bold text-gray-400">{title}</p>
+        <p className="font-bold text-gray-800">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function InfoItem({ label, value, icon: Icon }: any) {
+  return (
+    <div className="flex items-center gap-3">
+      <Icon className="text-gray-400" />
+      <div>
+        <p className="text-[10px] uppercase font-bold text-gray-400">{label}</p>
+        <p className="font-medium text-gray-700">{value}</p>
       </div>
     </div>
   );

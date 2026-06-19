@@ -3,9 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
-import {  FaFilter, FaEye, FaEdit, FaTrash, FaBan } from 'react-icons/fa';
+import { FaFilter, FaEye, FaEdit, FaTrash, FaBan, FaUserMd, FaFlask } from 'react-icons/fa';
 import { useConfirm } from 'react-use-confirming-dialog';
 import Pagination from '@/app/ui/Pagination';
 import Loading from '@/app/ui/Loading';
@@ -80,6 +79,22 @@ export default function PrescriptionsList() {
     fetchData();
   };
 
+  const goToExamens = (id: number) => {
+    if (!id || isNaN(id) || id <= 0) {
+      toast.error('ID de prescription invalide');
+      return;
+    }
+    router.push(`/prescriptions/examens/${id}`);
+  };
+
+  const goToSoins = (id: number) => {
+    if (!id || isNaN(id) || id <= 0) {
+      toast.error('ID de prescription invalide');
+      return;
+    }
+    router.push(`/prescriptions/${id}/soins`);
+  };
+
   if (loading) return <Loading />;
 
   return (
@@ -149,12 +164,34 @@ export default function PrescriptionsList() {
                     </td>
                     <td className="px-6 py-4 text-center">
                       <div className="flex justify-center gap-2">
-                        <button onClick={() => router.push(`/prescriptions/${p.idPrescription}`)} className="p-2 bg-gray-100 rounded"><FaEye /></button>
-                        <button onClick={() => router.push(`/prescriptions/${p.idPrescription}/modifier`)} className="p-2 bg-blue-100 rounded"><FaEdit /></button>
+                        <button onClick={() => router.push(`/prescriptions/${p.idPrescription}`)} className="p-2 bg-gray-100 rounded hover:bg-gray-200" title="Voir détails">
+                          <FaEye />
+                        </button>
+                        <button onClick={() => router.push(`/prescriptions/${p.idPrescription}/modifier`)} className="p-2 bg-blue-100 rounded hover:bg-blue-200" title="Modifier">
+                          <FaEdit />
+                        </button>
+                        <button
+                          onClick={() => goToExamens(p.idPrescription)}
+                          className="p-2 bg-green-100 rounded hover:bg-green-200"
+                          title="Voir les examens"
+                        >
+                          <FaFlask />
+                        </button>
+                        <button
+                          onClick={() => goToSoins(p.idPrescription)}
+                          className="p-2 bg-purple-100 rounded hover:bg-purple-200"
+                          title="Voir les soins"
+                        >
+                          <FaUserMd />
+                        </button>
                         {p.statut !== 'Annulée' && (
-                          <button onClick={() => handleAnnuler(p)} className="p-2 bg-orange-100 rounded"><FaBan /></button>
+                          <button onClick={() => handleAnnuler(p)} className="p-2 bg-orange-100 rounded hover:bg-orange-200" title="Annuler">
+                            <FaBan />
+                          </button>
                         )}
-                        <button onClick={() => handleDelete(p)} className="p-2 bg-red-100 rounded"><FaTrash /></button>
+                        <button onClick={() => handleDelete(p)} className="p-2 bg-red-100 rounded hover:bg-red-200" title="Supprimer">
+                          <FaTrash />
+                        </button>
                       </div>
                     </td>
                   </tr>

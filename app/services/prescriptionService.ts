@@ -44,6 +44,8 @@ export const prescriptionService = {
     return res.data;
   },
 
+
+
   async update(id: number, data: Partial<PrescriptionCreate>): Promise<Prescription> {
     const res = await api.put(`/prescriptions/${id}`, data);
     return res.data;

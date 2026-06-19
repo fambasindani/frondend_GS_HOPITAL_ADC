@@ -8,6 +8,16 @@ export const hospitalisationService = {
     return res.data;
   },
 
+    async getSimpleList(): Promise<{ idHospitalisation: number; patientNom: string }[]> {
+    // On utilise la méthode getAll avec une grande taille
+    const res = await this.getAll(1, 100);
+    // Adaptez selon la structure de votre réponse (items)
+    return res.items.map((h: Hospitalisation) => ({
+      idHospitalisation: h.idHospitalisation,
+      patientNom: h.patientNom || `Patient #${h.idPatient}`,
+    }));
+  },
+
   async search(filters: {
     statut?: StatutHospitalisation;
     idPatient?: number;

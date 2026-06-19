@@ -1,14 +1,18 @@
 'use client';
+
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { FaArrowLeft, FaEdit, FaEnvelope, FaPhone, FaMapMarkerAlt, FaBriefcase, FaCalendarAlt, FaIdCard } from 'react-icons/fa';
+import { 
+  FaArrowLeft, FaEdit, FaEnvelope, FaPhone, FaMapMarkerAlt, 
+  FaBriefcase, FaCalendarAlt, FaIdCard, FaUser, FaUserTie 
+} from 'react-icons/fa';
 import { personnelService } from '@/app/services/personnelService';
 import type { PersonnelResponse } from '@/app/types/personnel';
 import { GenreLabels, TypeContratLabels } from '@/app/types/personnel';
 import Loading from '@/app/ui/Loading';
 
-const PersonnelDetails = () => {
+export default function PersonnelDetails() {
   const { id } = useParams();
   const router = useRouter();
   const [personnel, setPersonnel] = useState<PersonnelResponse | null>(null);
@@ -22,59 +26,78 @@ const PersonnelDetails = () => {
   }, [id]);
 
   if (loading) return <Loading />;
-  if (!personnel) return <div className="p-6">Personnel non trouvé</div>;
+  if (!personnel) return <div className="p-10 text-center text-gray-500">Personnel introuvable.</div>;
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="flex items-center gap-4 mb-6">
-        <button onClick={() => router.back()} className="text-gray-600 hover:text-indigo-600">
-          <FaArrowLeft /> Retour
-        </button>
-        <h1 className="text-2xl font-bold">Fiche du personnel</h1>
-        <button
-          onClick={() => router.push(`/personnel/${id}/modifier`)}
-          className="ml-auto bg-indigo-600 text-white px-4 py-2 rounded-md flex items-center gap-2"
-        >
-          <FaEdit /> Modifier
-        </button>
-      </div>
+    <div className="max-w-4xl mx-auto p-4 md:p-8">
+      <button onClick={() => router.back()} className="mb-6 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-indigo-600 transition">
+        <FaArrowLeft /> Retour à la liste
+      </button>
 
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-indigo-50 to-purple-50 px-6 py-4 border-b">
-          <div className="flex items-center gap-4">
-            {personnel.photo && <img src={personnel.photo} alt="photo" className="w-20 h-20 rounded-full object-cover" />}
-            <div>
-              <h2 className="text-xl font-semibold">{personnel.nom} {personnel.prenom}</h2>
-              <p className="text-gray-600">{personnel.fonction} • {personnel.service || 'Service non précisé'}</p>
-              <p className="text-sm text-gray-500">Matricule: {personnel.matricule}</p>
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+        {/* Header Profile */}
+        <div className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 text-white flex items-center gap-6">
+          <div className="w-24 h-24 rounded-2xl bg-white/10 flex items-center justify-center overflow-hidden border-2 border-white/20">
+            {personnel.photo ? <img src={personnel.photo} alt="Photo" className="w-full h-full object-cover" /> : <FaUser size={40} className="opacity-50" />}
+          </div>
+          <div className="flex-1">
+            <h1 className="text-3xl font-bold">{personnel.nom} {personnel.prenom}</h1>
+            <p className="opacity-80 font-medium">{personnel.fonction} • {personnel.service || 'Service non précisé'}</p>
+            <div className="mt-2 inline-flex items-center gap-2 bg-white/10 px-3 py-1 rounded-full text-xs font-bold">
+              <FaIdCard /> MATRICULE: {personnel.matricule}
             </div>
           </div>
+          <button
+            onClick={() => router.push(`/personnel/${id}/modifier`)}
+            className="bg-white text-indigo-700 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-indigo-50 transition flex items-center gap-2"
+          >
+            <FaEdit /> Modifier
+          </button>
         </div>
-        <div className="p-6 grid md:grid-cols-2 gap-6">
-          <div>
-            <h3 className="font-semibold text-indigo-600 mb-3 flex items-center gap-2"><FaIdCard /> Informations personnelles</h3>
-            <div className="space-y-2 text-sm">
-              <p><strong>Genre :</strong> {GenreLabels[personnel.genre]}</p>
-              <p><strong>Date naissance :</strong> {personnel.dateNaissance ? new Date(personnel.dateNaissance).toLocaleDateString('fr-FR') : '-'}</p>
-              <p><strong>Adresse :</strong> {personnel.adresse || '-'}</p>
-              <p><strong>Téléphone :</strong> {personnel.telephone || '-'}</p>
-              <p><strong>Email :</strong> {personnel.email || '-'}</p>
+
+        {/* Détails */}
+        <div className="p-8 grid md:grid-cols-2 gap-8">
+          <Section title="Informations Personnelles" icon={FaUserTie}>
+            <DataRow label="Genre" value={GenreLabels[personnel.genre]} />
+            <DataRow label="Date de naissance" value={personnel.dateNaissance ? new Date(personnel.dateNaissance).toLocaleDateString('fr-FR') : '-'} />
+            <DataRow label="Adresse" value={personnel.adresse || '-'} icon={FaMapMarkerAlt} />
+            <DataRow label="Téléphone" value={personnel.telephone || '-'} icon={FaPhone} />
+            <DataRow label="Email" value={personnel.email || '-'} icon={FaEnvelope} />
+          </Section>
+
+          <Section title="Informations Professionnelles" icon={FaBriefcase}>
+            <DataRow label="Date d'embauche" value={personnel.dateEmbauche ? new Date(personnel.dateEmbauche).toLocaleDateString('fr-FR') : '-'} icon={FaCalendarAlt} />
+            <DataRow label="Type de contrat" value={personnel.typeContrat ? TypeContratLabels[personnel.typeContrat] : '-'} />
+            <div className="mt-4 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+              <p className="text-[10px] uppercase font-bold text-indigo-400">Salaire Mensuel</p>
+              <p className="text-xl font-bold text-indigo-900">{personnel.salaire ? `${personnel.salaire.toLocaleString()} $` : '-'}</p>
             </div>
-          </div>
-          <div>
-            <h3 className="font-semibold text-indigo-600 mb-3 flex items-center gap-2"><FaBriefcase /> Informations professionnelles</h3>
-            <div className="space-y-2 text-sm">
-              <p><strong>Fonction :</strong> {personnel.fonction}</p>
-              <p><strong>Service :</strong> {personnel.service || '-'}</p>
-              <p><strong>Date embauche :</strong> {personnel.dateEmbauche ? new Date(personnel.dateEmbauche).toLocaleDateString('fr-FR') : '-'}</p>
-              <p><strong>Salaire :</strong> {personnel.salaire ? `${personnel.salaire.toLocaleString()} €` : '-'}</p>
-              <p><strong>Type contrat :</strong> {personnel.typeContrat ? TypeContratLabels[personnel.typeContrat] : '-'}</p>
-            </div>
-          </div>
+          </Section>
         </div>
       </div>
     </div>
   );
-};
+}
 
-export default PersonnelDetails;
+function Section({ title, icon: Icon, children }: any) {
+  return (
+    <div>
+      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+        <Icon className="text-indigo-400" /> {title}
+      </h3>
+      <div className="space-y-4">{children}</div>
+    </div>
+  );
+}
+
+function DataRow({ label, value, icon: Icon }: any) {
+  return (
+    <div className="flex items-start gap-3">
+      {Icon && <Icon className="text-gray-300 mt-1" />}
+      <div>
+        <p className="text-[10px] uppercase font-bold text-gray-400">{label}</p>
+        <p className="text-sm font-semibold text-gray-700">{value}</p>
+      </div>
+    </div>
+  );
+}
